@@ -54,11 +54,11 @@ const CARD={
     "Some of it went to plan.",
     "Some of it didn't.",
     "We kept going anyway.",
-    "Good food helped. So did good company.",
-    "That's enough of a reason to celebrate.",
-    "All lights on. Ready for 2027."
+    "Good food helped :) So did good company.",
+    "Blessed to have you all around this year.",
+    "Wishing you a blessed 2027."
   ],
-  end:"Happy Christmas and New Year"
+  end:"Merry Christmas and Happy New Year"
 };
 /* ======================================== */
 import * as T from "three";
@@ -227,6 +227,6 @@ let prev=0,hold=false,slow=0,pr=Math.min(devicePixelRatio||1,2);function frame(m
 /* preview helper */
 window.card={run(sec,draw=true){hold=true;for(let i=0;i<sec*20;i++){T0+=.05;step(.05,T0)}if(draw)gl.render(S,cam)},next,play(){hold=false},state:()=>({count,phase,F})};
 </script>
-<script>setTimeout(function(){if(window.card)return;document.getElementById("line").textContent="Happy Christmas and New Year.";document.getElementById("sub").textContent="Kemal";document.getElementById("bar").style.display="none"},15000)</script>
+<script>setTimeout(function(){if(window.card)return;document.getElementById("line").textContent="Merry Christmas and Happy New Year.";document.getElementById("sub").textContent="Kemal";document.getElementById("bar").style.display="none"},15000)</script>
 </body>
 </html>
