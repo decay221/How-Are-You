@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Happy Christmas and New Year by Kemal</title>
+<meta name="claude:search" content="A 3D Christmas and New Year greeting card set on a tiny snowy planet at night. Drag to roll the planet under a small glowing star; cottages, a snowman, a skating penguin, a reindeer and a balloon wake up one by one, then all the lights rise to spell 2027. Also known as a digital holiday card or e-card.">
+<meta name="description" content="A small interactive Christmas card. Sound on, then roll the planet.">
+<!-- Chat preview: if the web address changes, update these two links -->
+<meta property="og:url" content="https://decay221.github.io/Xmas-Postcard-2026/">
+<meta property="og:image" content="https://decay221.github.io/Xmas-Postcard-2026/preview.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:title" content="Happy Christmas and New Year by Kemal">
+<meta property="og:description" content="A small interactive card. Sound on, then roll the planet.">
+<meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1a38">
+<style>
+/* Apple fonts: New York for the wishes, SF Pro for the controls */
+:root{--serif:ui-serif,"New York",Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#0a1a38;color:#fff4dc;font-family:var(--sans);-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#words{position:fixed;z-index:2;pointer-events:none;top:calc(max(40px,env(safe-area-inset-top) + 20px));left:26px;right:26px;text-align:center;text-shadow:0 2px 16px #06122b}
+#line{font:600 clamp(28px,7.8vw,40px)/1.14 var(--serif);letter-spacing:-.012em;text-wrap:balance;transition:opacity .5s,transform .5s,filter .5s}
+#line.out{opacity:0;transform:translateY(10px);filter:blur(5px)}
+#sub{font-size:17px;line-height:1.4;margin-top:12px;color:#cfe0f2}
+.done #sub{margin-top:3px;font:500 19px/1.3 var(--serif);color:#ffe2a6}
+#bar{position:fixed;z-index:3;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom) + 10px);display:flex;justify-content:center;gap:10px}
+button{font:600 17px/1 var(--sans);color:#2a1a08;background:#ffd37a;border:0;border-radius:99px;min-height:50px;padding:0 24px;white-space:nowrap;cursor:pointer;transition:transform .15s}
+button:active{transform:scale(.96)}button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#snd{background:#ffffff26;color:#fff4dc;font-weight:500}
+@media(min-aspect-ratio:1/1){#words{top:50%;left:6vw;right:auto;width:34vw;transform:translateY(-50%);text-align:left}#line{font-size:clamp(30px,4.1vw,60px)}#sub{font-size:19px}#bar{left:6vw;justify-content:flex-start}}
+@media(max-height:600px) and (max-aspect-ratio:1/1){#words{top:22px}#line{font-size:26px}#sub{margin-top:6px;font-size:16px}#bar{bottom:12px}}
+@media(max-height:480px) and (min-aspect-ratio:1/1){#words{top:44%;left:max(6vw,env(safe-area-inset-left) + 12px)}#line{font-size:28px}#bar{left:max(6vw,env(safe-area-inset-left) + 12px)}}
+@media(prefers-reduced-motion:reduce){#line,button{transition:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="A tiny snowy planet at night with a glowing star above it. Drag to roll the planet."></canvas>
+<div id="words"><p id="line" aria-live="polite">This little world is asleep.</p><p id="sub">Roll it under the star to wake it up.</p></div>
+<div id="bar"><button id="go">Show me</button><button id="snd" aria-pressed="true">Sound on</button></div>
+
+<script type="module">
+/* ============ EDIT THIS PART ============ */
+const CARD={
+  to:"", from:"Kemal",
+  music:"",   // optional: a file you have the rights to use, placed beside this page, e.g. "song.mp3"
+  lines:[     // one appears each time something wakes up
+    "Another year, almost done.",
+    "Some of it went to plan.",
+    "Some of it didn't.",
+    "We kept going anyway.",
+    "Good food helped. So did good company.",
+    "That's enough of a reason to celebrate.",
+    "All lights on. Ready for 2027."
+  ],
+  end:"Happy Christmas and New Year"
+};
+/* ======================================== */
+import * as T from "three";
+import {RoomEnvironment} from "./RoomEnvironment.js";
+import {RoundedBoxGeometry as RB} from "./RoundedBoxGeometry.js";
+const $=i=>document.getElementById(i),R=Math.random,TAU=Math.PI*2,ss=T.MathUtils.smoothstep,lerp=T.MathUtils.lerp,V=(x,y,z)=>new T.Vector3(x,y,z);
+const calm=matchMedia("(prefers-reduced-motion:reduce)").matches,to=(new URLSearchParams(location.search).get("to")||CARD.to).slice(0,24),END=CARD.end+(to?", "+to:"")+".";
+let gl;try{gl=new T.WebGLRenderer({canvas:$("c"),antialias:true})}catch(e){$("line").textContent=END;$("sub").textContent=CARD.from;$("bar").hidden=true;throw e}
+gl.toneMapping=T.ACESFilmicToneMapping;gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFSoftShadowMap;
+const S=new T.Scene(),cam=new T.PerspectiveCamera(26,1,.1,60);
+S.environment=new T.PMREMGenerator(gl).fromScene(new RoomEnvironment(),.04).texture;S.environmentIntensity=.1;
+
+/* sky */
+const sky=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{t:{value:0},w:{value:0}},vertexShader:"varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+fragmentShader:`varying vec3 p;uniform float t,w;float h(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5);}
+float st(vec2 u,float k){vec2 c=floor(u),o=vec2(h(c+3.),h(c+7.))*.7+.15;float s=h(c);return step(k,s)*smoothstep(.085,0.,length(fract(u)-o))*(.55+.45*sin(t*1.7+s*140.));}
+void main(){vec3 d=normalize(p);float a=atan(d.x,-d.z),y=d.y;vec3 c=mix(vec3(.03,.17,.27),vec3(.01,.035,.12),smoothstep(-.28,.42,y));
+c+=vec3(.75,.32,.16)*exp(-pow((y+.2)*6.,2.))*.12*w;
+float b=y-.17-.05*sin(a*11.+t*.22)-.02*sin(a*27.-t*.3);c+=w*(vec3(.08,.62,.46)*exp(-b*b*160.)+vec3(.08,.3,.6)*exp(-(b-.08)*(b-.08)*120.))*(.6+.4*sin(a*70.+t*.5+2.*sin(a*23.-t*.2)))*.55;
+vec2 u=vec2(a,y);c+=(st(u*34.,.8)+st(u*61.+9.,.84)*.6)*vec3(1.,.94,.82);gl_FragColor=vec4(pow(c,vec3(.9)),1.);}`});
+S.add(new T.Mesh(new T.SphereGeometry(30,48,32),sky));
+
+/* light */
+const moon=new T.DirectionalLight("#86b0ff",1.05);moon.position.set(-3.2,3.6,2.4);moon.castShadow=true;moon.shadow.mapSize.set(2048,2048);moon.shadow.radius=4;moon.shadow.bias=-.0005;moon.shadow.normalBias=.012;Object.assign(moon.shadow.camera,{left:-1.7,right:1.7,top:1.7,bottom:-1.7});S.add(moon);
+const back=new T.DirectionalLight("#56d3d8",1.1);back.position.set(3,-.5,-3);S.add(back);
+
+const M=(color,o={})=>new T.MeshPhysicalMaterial({color,roughness:.6,...o}),E=(c,i=0)=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:i,roughness:.5});
+const add=(p,g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o};
+const cyl=(a,b,h,n=24)=>new T.CylinderGeometry(a,b,h,n),ball=(r,n=28)=>new T.SphereGeometry(r,n,Math.round(n*.7)),grp=(p,x=0,y=0,z=0,r=0)=>{const g=new T.Group();g.position.set(x,y,z);g.rotation.y=r;p.add(g);return g};
+const tex=(stop)=>{const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d"),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"#fff");g.addColorStop(stop,stop>.3?"#fff":"#ffffff88");g.addColorStop(1,"#fff0");x.fillStyle=g;x.fillRect(0,0,64,64);return new T.CanvasTexture(c)};
+const soft=tex(.22),crisp=tex(.42),halo=(p,c,s,x=0,y=0,z=0)=>{const o=new T.Sprite(new T.SpriteMaterial({map:soft,color:c,blending:T.AdditiveBlending,depthWrite:false,opacity:0}));o.scale.setScalar(s);o.position.set(x,y,z);p.add(o);return o};
+const snowM=M("#e3edff",{roughness:.88}),white=M("#fff7ea"),wood=M("#6a4130",{roughness:.85}),ink=M("#1b1420",{roughness:.25}),pineM=M("#1f6a52",{roughness:.8}),orange=M("#f08a35"),red=M("#cf3138",{roughness:.4});
+
+/* planet */
+const P=new T.Group();S.add(P);const hills=[];for(let i=0;i<9;i++){const a=i*2.4,y=1-2*(i+.5)/9,r=Math.sqrt(1-y*y);hills.push([V(Math.cos(a)*r,y,Math.sin(a)*r),.035+.03*((i*7)%5)/5])}
+const H=d=>{let h=.78;for(const[c,k]of hills)h+=.7*k*Math.exp(-(1-d.dot(c))*13);return h+.007*Math.sin(d.x*11+d.y*7)*Math.sin(d.z*9)};
+{const g=new T.SphereGeometry(1,160,110),q=g.attributes.position,v=V();for(let i=0;i<q.count;i++){v.fromBufferAttribute(q,i).normalize();v.multiplyScalar(H(v));q.setXYZ(i,v.x,v.y,v.z)}g.computeVertexNormals();const m=add(P,g,snowM);m.castShadow=true}
+const Y=V(0,1,0),seat=(d,sink=.008,turn=0)=>{const g=new T.Group();g.position.copy(d).multiplyScalar(H(d)-sink);g.quaternion.setFromUnitVectors(Y,d);const k=new T.Group();k.rotation.y=turn;g.add(k);P.add(g);return k};
+
+/* builders */
+function house(p,c,w,h,win,x=0,z=0,r=0,y=0){const g=grp(p,x,y,z,r),d=w*.82;add(g,new RB(w,h,d,3,.008),M(c),0,h/2);
+ const s=new T.Shape([[-w*.62,0],[w*.62,0],[0,w*.62]].map(a=>new T.Vector2(...a))),f=add(g,new T.ExtrudeGeometry(s,{depth:d*1.06,bevelSize:.009,bevelThickness:.009,bevelSegments:4}),snowM,0,h-.004,-d*.53);
+ add(g,new RB(w*.17,w*.42,w*.17,2,.004),M("#8a4636"),w*.27,h+w*.36);add(g,new RB(w*.22,h*.52,.01,3,.004),wood,0,h*.27,d/2+.002);
+ for(const q of[-1,1]){add(g,new RB(w*.19,w*.2,.008,2,.003),win,q*w*.29,h*.6,d/2+.002);add(g,new RB(w*.19,w*.2,.008,2,.003),win,q*w*.24,h*.55,-d/2-.002);add(g,new RB(.008,w*.2,w*.2,2,.003),win,q*(w/2+.002),h*.55,0)}return g}
+function pine(p,x,z,s){const g=grp(p,x,0,z);g.scale.setScalar(s);add(g,cyl(.016,.02,.06),wood,0,.02);for(let i=0;i<3;i++){const r=.1-.024*i,h=.115;add(g,new T.ConeGeometry(r,h,22),pineM,0,.095+i*.062);add(g,new T.ConeGeometry(r*.58,h*.58,22),snowM,0,.095+i*.062+h*.216)}return g}
+const winA=E("#ffc25a");
+const cols=["#ff6a55","#ffd26a","#77e0c0","#8cc8ff","#fff1de"];
+
+/* the seven sleeping places. up(l,t): l goes 0 to 1 as it wakes */
+const stops=[],D7=[];for(let i=0;i<7;i++){const y=1-2*(i+.5)/7,a=i*2.39996+.6,r=Math.sqrt(1-y*y);D7.push(V(Math.cos(a)*r,y,Math.sin(a)*r))}
+const TALL=[.72,.46,.44,.3,.52,.86,.4];
+const place=(i,turn,f)=>{const g=seat(D7[i],.012,turn),h=halo(g,"#ffb44d",.62,0,.12,0),l=new T.PointLight("#ffac4a",0,.9,1.6);l.position.set(0,.3,.12);g.add(l);g.scale.setScalar(1.4);const up=f(g);stops.push({d:D7[i],g,tall:TALL[i],l:0,on:false,up(k,t){h.material.opacity=k*.34+(1-k)*(.1+.07*Math.sin(t*2.4));l.intensity=k*.42;up(k,t)}})};
+/* a decorated tree */
+let topper;place(0,0,g=>{const b=[];const t=grp(g);t.scale.setScalar(1.0);add(t,cyl(.03,.036,.1),wood,0,.03);for(let i=0;i<4;i++){const r=.185-.036*i;add(t,new T.ConeGeometry(r,.17,32),pineM,0,.14+i*.083);add(t,new T.ConeGeometry(r*.5,.085,32),snowM,0,.14+i*.083+.044)}
+ for(let i=0;i<38;i++){const k=i/38,a=i*2.4,m=E(cols[i%5]);b.push(m);add(t,ball(.0125,12),m,Math.cos(a)*(.176-.15*k),.085+k*.33,Math.sin(a)*(.176-.15*k)).castShadow=false}topper=grp(t,0,.5,0);
+ [["#cf3138",.1,.12,.06],["#e9b23f",-.13,.08,.05],["#3f8fae",-.02,.19,.055],["#e58a7a",.17,-.03,.05]].forEach(([c,x,z,s],i)=>{const q=grp(g,x*1.25,0,z*1.1,i);add(q,new RB(s,s*.8,s,3,.005),M(c),0,s*.42);add(q,new RB(s*.2,s*.83,s*1.03,2,.002),white,0,s*.42);add(q,new RB(s*1.03,s*.83,s*.2,2,.002),white,0,s*.42)});
+ return(k,t)=>b.forEach((m,i)=>m.emissiveIntensity=k*(2+1.6*Math.sin(t*3+i*1.9)))});
+/* a cottage */
+place(1,.4,g=>{const w=E("#ffc25a");house(g,"#c05a44",.21,.13,w);pine(g,-.2,-.05,.95);pine(g,.21,-.1,.75);const s=[0,1,2].map(()=>add(g,ball(.022,14),snowM));for(let i=0;i<7;i++)add(g,new RB(.012,.05,.012,2,.003),white,-.15+i*.05,.018,.17);
+ return(k,t)=>{w.emissiveIntensity=k*3.2;s.forEach((o,i)=>{const a=(t*.28+i/3)%1;o.position.set(.057+a*.06,.25+a*.2,0);o.scale.setScalar(Math.max(.001,k*Math.sin(a*Math.PI)*(.6+a)))})}});
+/* a snowman */
+place(2,0,g=>{const m=grp(g);add(m,ball(.085),snowM,0,.07);add(m,ball(.064),snowM,0,.175);const h=grp(m,0,.255,0);add(h,ball(.05),snowM);for(const x of[-.018,.018])add(h,ball(.0068,12),ink,x,.012,.046);const n=add(h,new T.ConeGeometry(.0085,.05,14),orange,0,-.002,.07);n.rotation.x=Math.PI/2;
+ add(h,cyl(.05,.05,.007),ink,0,.04);add(h,cyl(.031,.033,.055),ink,0,.068);add(h,cyl(.0345,.0345,.012),red,0,.05);const s=add(m,new T.TorusGeometry(.044,.014,12,30),red,0,.215);s.rotation.x=Math.PI/2;add(m,new RB(.024,.075,.012,2,.005),red,.03,.175,.058);
+ const arm=[-1,1].map(q=>{const a=grp(m,q*.058,.185,0);const o=add(a,cyl(.005,.007,.1,8),wood,q*.045);o.rotation.z=-q*1.25;return a});const w=E("#ffc25a"),L=grp(g,.17,0,.07);add(L,cyl(.006,.008,.2,10),ink,0,.1);add(L,cyl(.02,.014,.036),w,0,.212);add(L,new T.ConeGeometry(.027,.022,18),ink,0,.24);const hl=halo(L,"#ffb44d",.3,0,.212);
+ return(k,t)=>{const j=k*Math.abs(Math.sin(t*3.2));m.position.y=j*.035;m.rotation.z=(1-k)*.12+k*Math.sin(t*3.2)*.05;h.rotation.set((1-k)*.42,0,k*Math.sin(t*1.6)*.12);arm.forEach((a,i)=>a.rotation.z=k*(i?1:-1)*(.35+.4*Math.sin(t*6.4)));w.emissiveIntensity=k*4;hl.material.opacity=k*.7}});
+/* a penguin on a pond */
+place(3,0,g=>{const ice=add(g,cyl(.2,.2,.02,60),M("#8fd0e6",{roughness:.08,clearcoat:1,clearcoatRoughness:.04}),0,.012);const rimO=add(g,new T.TorusGeometry(.205,.024,14,60),snowM,0,.016);rimO.rotation.x=Math.PI/2;const b=[];for(let i=0;i<12;i++){const a=i/12*TAU,m=E(cols[i%5]);b.push(m);add(g,ball(.012,12),m,Math.cos(a)*.215,.05,Math.sin(a)*.215)}
+ const p=grp(g),q=grp(p,.1,.022,0),B=add(q,ball(.046),ink,0,.06);B.scale.set(1,1.25,.95);const v=add(q,ball(.038),white,0,.055,.014);v.scale.set(.95,1.2,.95);const h=add(q,ball(.034),ink,0,.128);for(const x of[-.012,.012]){add(q,ball(.0088,12),white,x,.134,.027);add(q,ball(.0045,10),ink,x,.134,.0345)}const n=add(q,new T.ConeGeometry(.0085,.025,12),orange,0,.122,.042);n.rotation.x=Math.PI/2;
+ for(const x of[-.018,.018]){const f=add(q,ball(.016,12),orange,x,.008,.014);f.scale.set(.8,.4,1.4)}const s=add(q,new T.TorusGeometry(.031,.0095,10,26),red,0,.1);s.rotation.x=Math.PI/2;const wg=[-1,1].map(x=>{const w=grp(q,x*.042,.085,0),o=add(w,ball(.024,14),ink,x*.008,-.02);o.scale.set(.35,1.2,.7);return w});let a=0,lt=0;
+ return(k,t)=>{a+=(t-lt)*k*1.5;lt=t;p.rotation.y=a;q.rotation.set(0,Math.PI*k+Math.sin(t*.9)*.4*k,-.16*k);wg.forEach((w,i)=>w.rotation.z=k*(i?1:-1)*(.9+.2*Math.sin(t*5)));b.forEach((m,i)=>m.emissiveIntensity=k*(2.2+1.6*Math.sin(t*4-i)))}});
+/* a reindeer with lights on its antlers */
+place(4,.9,g=>{const f=M("#a8683f",{roughness:.8}),c=M("#f0d9b8"),r=grp(g),b=add(r,ball(.075),f,0,.15);b.scale.set(1.35,.95,.85);for(const x of[-.058,.058])for(const z of[-.03,.03])add(r,cyl(.012,.0095,.115,12),f,x,.055,z);const tl=add(r,ball(.02,12),c,-.104,.175);
+ const n=grp(r,.07,.18,0),nk=add(n,cyl(.025,.036,.12),f,.026,.045);nk.rotation.z=-.5;const h=grp(n,.062,.105,0),hd=add(h,ball(.038),f);hd.scale.set(1.25,.95,.9);const mz=add(h,ball(.023,16),c,.038,-.009);add(h,ball(.0085,12),ink,.06,-.003);for(const z of[-.024,.024]){add(h,ball(.0058,10),ink,.022,.011,z*1.18);const e=add(h,ball(.015,12),f,-.022,.022,z*1.5);e.scale.set(.5,.8,1.4)}
+ const L=[];for(const z of[-1,1]){const a=grp(h,-.008,.03,z*.014);const st=(x,y,dz,l,rz,rx)=>{const o=add(a,cyl(.0045,.006,l,8),wood,x,y,dz*z);o.rotation.set(rx*z,0,rz)};st(-.005,.045,.016,.1,.1,.35);st(.012,.07,.03,.055,-.75,.3);st(-.02,.088,.036,.055,.7,.35);[[.03,.092,.04],[-.038,.11,.046],[-.006,.098,.036]].forEach((q,i)=>{const m=E(cols[(i+(z>0?2:0))%5]);L.push(m);add(a,ball(.0095,10),m,q[0],q[1],q[2]*z).castShadow=false})}
+ const sc=add(n,new T.TorusGeometry(.036,.0125,10,26),red,.012,.018);sc.rotation.set(Math.PI/2,.5,0);pine(g,-.05,-.19,.85);pine(g,.17,-.16,.6);
+ return(k,t)=>{n.rotation.z=-(1-k)*.85+k*Math.sin(t*1.5)*.05;h.rotation.y=k*Math.sin(t*.9)*.3;r.position.y=k*Math.max(0,Math.sin(t*2.6))*.014;tl.rotation.z=t;L.forEach((m,i)=>m.emissiveIntensity=k*(2.6+1.4*Math.sin(t*3+i*2)))}});
+/* a balloon that takes off */
+place(5,.3,g=>{const u=grp(g),cs=["#d8433f","#fff1dc"];for(let i=0;i<10;i++){const o=add(u,new T.SphereGeometry(.125,6,28,i/10*TAU,TAU/10,0,Math.PI*.84),E(cs[i%2]),0,.36);o.material.side=T.DoubleSide;o.userData.e=1}const env=u.children.slice();add(u,cyl(.066,.05,.02,30),red,0,.247);
+ add(u,new RB(.062,.05,.062,3,.008),wood,0,.12);add(u,new RB(.07,.011,.07,2,.004),M("#c98d57"),0,.146);for(const x of[-.026,.026])for(const z of[-.026,.026]){const o=add(u,cyl(.0018,.0018,.1,6),ink,x*1.25,.197,z*1.25);o.rotation.set(z*4,0,-x*4)}const fl=halo(u,"#ffb347",.2,0,.215);pine(g,.19,.03,.7);house(g,"#4f8f8c",.12,.075,winA,-.19,.06,.5);
+ return(k,t)=>{u.position.set(k*Math.sin(t*.7)*.02,k*(.13+.02*Math.sin(t*1.1)),0);u.rotation.z=(1-k)*.22+k*Math.sin(t*.8)*.04;env.forEach(o=>o.material.emissiveIntensity=k*(.42+.12*Math.sin(t*5)));fl.material.opacity=k*(.8+.2*Math.sin(t*11))}});
+/* a street of three houses with string lights */
+place(6,0,g=>{const w=E("#ffc25a"),b=[];house(g,"#3f7f97",.14,.13,w,-.155,-.03,.35);house(g,"#e0a23c",.15,.17,w,0,-.06);house(g,"#cf6a5a",.14,.12,w,.155,-.03,-.35);for(const x of[-.2,.2])add(g,cyl(.005,.007,.2,8),wood,x,.09,.11);
+ const cv=new T.QuadraticBezierCurve3(V(-.2,.19,.11),V(0,.085,.16),V(.2,.19,.11));add(g,new T.TubeGeometry(cv,24,.0022,6),ink);for(let i=1;i<12;i++){const q=cv.getPoint(i/12),m=E(cols[i%5]);b.push(m);add(g,ball(.0115,12),m,q.x,q.y-.01,q.z).castShadow=false}
+ return(k,t)=>{w.emissiveIntensity=k*3.2;b.forEach((m,i)=>m.emissiveIntensity=k*(2.4+1.6*Math.sin(t*3.4-i*1.1)))}});
+
+/* the rest of the world: forest and small homes */
+const winB=E("#ffc25a"),free=(d,a)=>D7.every(s=>s.angleTo(d)>a);
+{const g=[new T.ConeGeometry(.055,.13,16),new T.ConeGeometry(.034,.075,16),cyl(.01,.012,.05,8)],n=74,im=[pineM,snowM,wood].map((m,i)=>{const o=new T.InstancedMesh(g[i],m,n);o.castShadow=o.receiveShadow=true;P.add(o);return o}),m=new T.Matrix4(),q=new T.Quaternion(),s=V();let k=0;
+ let sd=7;const rn=()=>(sd=sd*16807%2147483647)/2147483647;const put=[];for(let i=0;i<3000&&k<n;i++){const y=1-2*rn(),a=rn()*TAU,r=Math.sqrt(1-y*y),d=V(Math.cos(a)*r,y,Math.sin(a)*r);if(!free(d,.47)||put.some(q=>q.angleTo(d)<.115))continue;put.push(d);const z=.8+rn()*.75;q.setFromUnitVectors(Y,d);[.1,.142,.02].forEach((h,j)=>{s.copy(d).multiplyScalar(H(d)-.012+h*z);im[j].setMatrixAt(k,m.compose(s,q,V(z,z,z)))});k++}im.forEach(o=>{o.count=k})}
+for(let i=0,n=0;i<200&&n<8;i++){const y=1-2*((i*.7548)%1),a=i*3.7,r=Math.sqrt(1-y*y),d=V(Math.cos(a)*r,y,Math.sin(a)*r);if(!free(d,.56))continue;const g=seat(d,.01,i);g.scale.setScalar(1.35);house(g,["#b9574a","#4a8790","#d9a13f","#8c6a9a"][n%4],.082+.02*(n%3),.06,winB);n++}
+
+/* the star */
+const A=V(0,.9,.44).normalize(),star=new T.Group();let sr=1.35;const starB=new T.Group();S.add(star);star.add(starB);
+const starM=new T.MeshPhysicalMaterial({color:"#ffc83d",emissive:"#ff8a00",emissiveIntensity:.62,roughness:.35,clearcoat:.6});
+{const s=new T.Shape(),n=10,pt=i=>{const r=i%2?.062:.108,a=i/n*TAU+Math.PI/2;return[Math.cos(a)*r,Math.sin(a)*r]};for(let i=0;i<n;i++){const[a,b]=pt(i),[c,d]=pt(i+1),[e,f]=pt(i+2);if(!i)s.moveTo((a+c)/2,(b+d)/2);s.quadraticCurveTo(c,d,(c+e)/2,(d+f)/2)}
+ const g=new T.ExtrudeGeometry(s,{depth:.022,bevelSize:.02,bevelThickness:.022,bevelSegments:8,curveSegments:10});g.translate(0,0,-.011);const o=add(starB,g,starM);o.castShadow=false;
+ for(const x of[-.026,.026]){add(starB,ball(.0095,14),ink,x,.008,.034).castShadow=false;const c=add(starB,ball(.0115,12),M("#ff8a5c"),x*1.75,-.012,.029);c.scale.z=.4;c.castShadow=false}
+ const m=add(starB,new T.TorusGeometry(.013,.0032,8,18,Math.PI),ink,0,-.006,.036);m.rotation.z=Math.PI;m.castShadow=false}
+const sh=halo(star,"#ffb030",1.05);sh.material.opacity=.55;sh.position.z=-.06;const sl=new T.PointLight("#ffb54d",.8,1.9,1.7);star.add(sl);
+
+/* drifting snow, star trail, and the lights that become 2027 */
+const cloud=(n,size,add2)=>{const g=new T.BufferGeometry(),p=new Float32Array(n*3),c=new Float32Array(n*3);g.setAttribute("position",new T.BufferAttribute(p,3));g.setAttribute("color",new T.BufferAttribute(c,3));const m=new T.PointsMaterial({map:crisp,size,toneMapped:false,vertexColors:true,transparent:true,depthWrite:false,blending:add2?T.AdditiveBlending:T.NormalBlending}),o=new T.Points(g,m);o.frustumCulled=false;S.add(o);return{p,c,m,n,o,push(){g.attributes.position.needsUpdate=g.attributes.color.needsUpdate=true}}};
+const fl=cloud(420,.03);for(let i=0;i<fl.n;i++){fl.p.set([(R()-.5)*6,(R()-.5)*7+.6,(R()-.5)*4+.4],i*3);fl.c.set([.8,.88,1],i*3)}
+const tr=cloud(140,.045,true),tv=new Float32Array(tr.n*3),tl=new Float32Array(tr.n);let ti=0;const spark=(v,n,s)=>{for(let i=0;i<n;i++){const j=ti++%tr.n;tr.p.set([v.x,v.y,v.z],j*3);tv.set([(R()-.5)*s,(R()-.3)*s,(R()-.5)*s],j*3);tl[j]=1}};
+const goal=[];{const c=document.createElement("canvas");c.width=300;c.height=110;const x=c.getContext("2d",{willReadFrequently:true});x.font='800 116px ui-rounded,-apple-system,"SF Pro Display",Arial,sans-serif';x.textAlign="center";x.textBaseline="middle";x.fillText("2027",150,60,292);const d=x.getImageData(0,0,300,110).data;for(let j=0;j<110;j+=4)for(let i=0;i<300;i+=4)if(d[(j*300+i)*4+3]>128)goal.push([(i-150)/300*1.6,1.7-(j-55)/300*1.6,.1])}
+const N=goal.length,fin=cloud(N,.09);fin.o.visible=false;const src=[],dly=[];for(let i=0;i<N;i++){src.push(V());dly.push(R())}
+
+/* Silent Night (Gruber, 1818, traditional), arranged for this card. It gains an instrument each time something wakes */
+const mel=[[67,1.5],[69,0.5],[67,1],[64,3],[67,1.5],[69,0.5],[67,1],[64,3],[74,2],[74,1],[71,3],[72,2],[72,1],[67,3],[69,2],[69,1],[72,1.5],[71,0.5],[69,1],[67,1.5],[69,0.5],[67,1],[64,3],[69,2],[69,1],[72,1.5],[71,0.5],[69,1],[67,1.5],[69,0.5],[67,1],[64,3],[74,2],[74,1],[77,1.5],[74,0.5],[71,1],[72,3],[76,3],[72,1.5],[67,0.5],[64,1],[67,1.5],[65,0.5],[62,1],[60,6]];
+const ch=[[48,55,60,64],[48,55,60,64],[48,55,60,64],[48,55,60,64],[43,55,59,65],[43,55,59,65],[48,55,60,64],[48,55,60,64],[41,57,60,65],[41,57,60,65],[48,55,60,64],[48,55,60,64],[41,57,60,65],[41,57,60,65],[48,55,60,64],[48,55,60,64],[43,55,59,65],[43,55,59,65],[48,55,60,64],[48,55,60,64],[48,55,60,64],[43,55,59,65],[48,55,60,64],[48,55,60,64]];
+let ac,dry,wet,sound=true,nextT=0,mi=0,left=0,beatN=0,count=0,song;const Q=.74;
+function wake(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;ac=new C();dry=ac.createGain();dry.gain.value=sound?.8:0;dry.connect(ac.destination);const cv=ac.createConvolver(),b=ac.createBuffer(2,ac.sampleRate*2.6,ac.sampleRate);for(let k=0;k<2;k++){const d=b.getChannelData(k);for(let i=0;i<d.length;i++)d[i]=(R()*2-1)*(1-i/d.length)**3.2}cv.buffer=b;wet=ac.createGain();wet.gain.value=.3;wet.connect(cv);cv.connect(dry);nextT=ac.currentTime+.15;
+  if(CARD.music){song=new Audio(CARD.music);song.loop=true;song.volume=.8;song.muted=!sound}else setInterval(sched,90)}
+ if(ac.state!="running")ac.resume();if(song)song.play().catch(()=>{})}
+function tone(t,m,v,d,type="sine",atk=.004,over=[[1,1]]){const f=440*2**((m-69)/12);for(const[h,g]of over){const o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.value=f*h;a.gain.setValueAtTime(0,t);a.gain.linearRampToValueAtTime(v*g,t+atk);a.gain.exponentialRampToValueAtTime(.0003,t+d/Math.sqrt(h));o.connect(a);a.connect(dry);a.connect(wet);o.start(t);o.stop(t+d+.05)}}
+const bell=[[1,1],[2,.32],[4.02,.12]];
+function sched(){if(ac.state!="running")return;if(nextT<ac.currentTime-.5)nextT=ac.currentTime+.1;while(nextT<ac.currentTime+.35){if(beatN%1==0){const b=beatN%72,c=ch[b/3|0],k=b%3;
+   if(k==0){if(count>0)c.slice(1).forEach(n=>tone(nextT,n,.028,2.6,"triangle",.5));if(count>1)tone(nextT,c[0],.13,1.9,"sine",.02,[[1,1],[2,.2]])}else if(count>2)c.slice(2).forEach(n=>tone(nextT,n,.035,.7,"triangle",.01));
+   if(count>3)[0,.5].forEach((o,i)=>tone(nextT+o*Q,c[1+(k+i)%3]+12,.03,1,"sine"))}
+  if(left<=0){const n=mel[mi++%mel.length];left=n[1];tone(nextT,n[0]+12,.11,2.2,"sine",.004,bell);if(count>4)tone(nextT,n[0],.05,1.8,"triangle",.03);if(count>6)tone(nextT,n[0]+24,.025,1.2)}
+  left-=.5;beatN+=.5;nextT+=Q/2}}
+function chime(){if(!ac)return;[79,84,88,91].forEach((m,i)=>tone(ac.currentTime+i*.085,m,.09,1.6,"sine",.003,bell))}
+
+/* play */
+let F=0,phase=0,tEnd=0,roll=null,down=null,vx=0,vy=0,rad=150,sayT,T0=0;const line=$("line"),sub=$("sub");
+const say=(s,u)=>{line.classList.add("out");clearTimeout(sayT);sayT=setTimeout(()=>{line.textContent=s;sub.textContent=u;line.classList.remove("out")},calm?0:480)};
+const qa=new T.Quaternion(),va=V(),vb=V();
+function turn(dx,dy){qa.setFromAxisAngle(va.set(dy,dx,0).normalize(),Math.hypot(dx,dy));P.quaternion.premultiply(qa).normalize()}
+function rollTo(d,target){va.copy(d).applyQuaternion(P.quaternion);const q=new T.Quaternion().setFromUnitVectors(va,target).multiply(P.quaternion);roll={a:P.quaternion.clone(),b:q,k:0,s:1/Math.max(.9,P.quaternion.angleTo(q)*.85)};vx=vy=0}
+function next(){let best=null,m=9;for(const s of stops)if(!s.on){const a=va.copy(s.d).applyQuaternion(P.quaternion).angleTo(A);if(a<m){m=a;best=s}}if(best)rollTo(best.d,A)}
+function light(s){s.on=true;count++;chime();s.g.getWorldPosition(vb);spark(vb.multiplyScalar(1.12),40,.9);say(CARD.lines[count-1]||"",count<7?count+" of 7 lights on":"Every light is on");if(count==7){phase=1;tEnd=T0+4.2}}
+function finale(){phase=2;rollTo(D7[0],V(0,.95,.3).normalize());fin.o.visible=true;for(let i=0;i<N;i++)src[i].copy(D7[i%7]);say(END,CARD.from);document.body.classList.add("done");$("go").textContent="Play it again";chime()}
+function restart(){stops.forEach(s=>s.on=false);count=0;phase=0;F=0;fin.o.visible=false;document.body.classList.remove("done");$("go").textContent="Show me";say("This little world is asleep.","Roll it under the star to wake it up.")}
+const c=$("c");c.onpointerdown=e=>{wake();down={x:e.clientX,y:e.clientY};c.setPointerCapture(e.pointerId);if(phase<2)roll=null};
+c.onpointermove=e=>{if(!down||phase==2)return;const dx=(e.clientX-down.x)/rad,dy=(e.clientY-down.y)/rad;down.x=e.clientX;down.y=e.clientY;vx=lerp(vx,dx*60,.4);vy=lerp(vy,dy*60,.4);if(dx||dy)turn(dx,dy)};
+c.onpointerup=()=>{wake();down=null};c.onpointercancel=()=>down=null;
+$("go").onclick=()=>{wake();if(phase==2)restart();else if(phase==0)next()};
+$("snd").onclick=()=>{sound=!sound;wake();if(dry)dry.gain.value=sound?.8:0;if(song)song.muted=!sound;$("snd").textContent=sound?"Sound on":"Sound off";$("snd").setAttribute("aria-pressed",sound)};
+addEventListener("keydown",e=>{const k={ArrowLeft:[-.14,0],ArrowRight:[.14,0],ArrowUp:[0,-.14],ArrowDown:[0,.14]}[e.key];if(k&&phase<2){wake();roll=null;turn(...k)}});
+document.addEventListener("visibilitychange",()=>{if(!ac)return;if(document.hidden){ac.suspend();song&&song.pause()}else{ac.resume();song&&song.play().catch(()=>{})}});
+
+function res(){try{return pr}catch(e){return Math.min(devicePixelRatio||1,2)}}
+function fit(){const w=innerWidth,h=innerHeight,wide=w>=h;gl.setPixelRatio(res());gl.setSize(w,h,false);cam.aspect=w/h;const v=Math.tan(cam.fov*Math.PI/360),uw=wide?w*.58:w,uh=wide?h*.94:h-(h<600?215:252),dist=Math.max(1.3/(v*uw/h),1.76/(v*uh/h));
+ cam.position.set(0,.42,dist);cam.lookAt(0,.42,0);const cx=wide?w*.71:w/2,cy=wide?h*.5:h-78-uh/2;cam.setViewOffset(w,h,w/2-cx,h/2-cy,w,h);cam.updateProjectionMatrix();rad=h/(2*v*dist)}
+addEventListener("resize",fit);fit();turn(.5,.35);
+
+const sp=V(),home=V();
+function step(dt,t){
+ if(roll){roll.k=Math.min(1,roll.k+dt*roll.s);P.quaternion.slerpQuaternions(roll.a,roll.b,ss(roll.k,0,1));if(roll.k>=1)roll=null}
+ else if(!down&&phase<2){const f=Math.exp(-dt*2.2);vx*=f;vy*=f;if(Math.hypot(vx,vy)>.01)turn(vx*dt,vy*dt);else if(!calm&&count==0)turn(dt*.05,0)}
+ if(phase==0)for(const s of stops)if(!s.on&&va.copy(s.d).applyQuaternion(P.quaternion).angleTo(A)<.3)light(s);
+ if(phase==1&&t>tEnd)finale();if(phase==2)F=Math.min(1,F+dt/4.6);
+ for(const s of stops){s.l+=((s.on?1:0)-s.l)*(1-Math.exp(-dt*2.6));s.up(s.l,t)}winB.emissiveIntensity+=(count/7*2.6-winB.emissiveIntensity)*Math.min(1,dt*2);winA.emissiveIntensity=stops[5].l*3;
+ const sink=ss(F,0,.4);P.position.y=-.16*sink;
+ {let h=.3;for(const s of stops){const a=va.copy(s.d).applyQuaternion(P.quaternion).angleTo(A);h=Math.max(h,lerp(s.tall,.3,ss(a,.25,.75)))}sr+=(.98+h-sr)*Math.min(1,dt*4)}
+ for(const s of stops)if(s.on){va.copy(cam.position);s.g.parent.worldToLocal(va);const y=Math.atan2(va.x,va.z)+(s.d===D7[4]?-.75:0),e=s.g.rotation.y,d=Math.atan2(Math.sin(y-e),Math.cos(y-e));if(vb.copy(s.d).applyQuaternion(P.quaternion).angleTo(A)<.5)s.g.rotation.y+=d*Math.min(1,dt*2.4)}
+ sp.copy(A).multiplyScalar(sr+.025*Math.sin(t*1.8));if(phase==2){topper.getWorldPosition(home);home.y+=.02;sp.lerp(home,ss(F,.12,.5))}star.position.copy(sp);
+ starB.rotation.set(-.12,Math.sin(t*1.1)*.28,Math.sin(t*1.5)*.13-T.MathUtils.clamp(vx,-2,2)*.14);sh.material.opacity=.5+.08*Math.sin(t*2.3);sl.intensity=lerp(.8,.6,F);if(!calm&&R()<dt*9)spark(sp,1,.25);
+ sky.uniforms.t.value=t;sky.uniforms.w.value+=(count/7-sky.uniforms.w.value)*Math.min(1,dt);
+ for(let i=0;i<fl.n;i++){const q=i*3;fl.p[q]+=Math.sin(t*.6+i)*.05*dt;fl.p[q+1]-=(.1+(i%5)*.025)*dt*(calm?.4:1);if(fl.p[q+1]<-2.9)fl.p[q+1]+=7}
+ for(let i=0;i<tr.n;i++){const q=i*3;tl[i]=Math.max(0,tl[i]-dt*.8);for(let a=0;a<3;a++){tr.p[q+a]+=tv[q+a]*dt;tr.c[q+a]=tl[i]*[1,.62,.2][a]}tv[q+1]-=dt*.25}
+ if(fin.o.visible)for(let i=0;i<N;i++){const q=i*3,k=ss(F,.14+dly[i]*.34,.5+dly[i]*.4);va.copy(src[i]).applyQuaternion(P.quaternion).multiplyScalar(1.12+.75*Math.sin(k*Math.PI));va.y+=P.position.y;const g=goal[i],tw=.84+.16*Math.sin(t*3+i*1.7);
+  fin.p[q]=lerp(va.x,g[0],k)+Math.sin(t+i)*.004;fin.p[q+1]=lerp(va.y,g[1],k)+Math.cos(t*1.1+i*2)*.004;fin.p[q+2]=lerp(va.z,g[2],k);const b=ss(F,.02+dly[i]*.3,.12+dly[i]*.34);fin.c[q]=1.25*tw;fin.c[q+1]=.86*tw;fin.c[q+2]=.3*tw}
+ if(fin.o.visible){fin.m.size=.102*ss(F,.02,.2);fin.push()}fl.push();tr.push()}
+let prev=0,hold=false,slow=0,pr=Math.min(devicePixelRatio||1,2);function frame(ms){const raw=(ms-prev)/1000||0,dt=Math.min(.05,raw);prev=ms;if(raw>.036&&raw<.5){if(++slow>50&&pr>1){pr=Math.max(1,pr-.35);slow=0;fit()}}else slow=Math.max(0,slow-.5);if(!hold){T0+=dt;step(dt,T0);gl.render(S,cam)}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+/* preview helper */
+window.card={run(sec,draw=true){hold=true;for(let i=0;i<sec*20;i++){T0+=.05;step(.05,T0)}if(draw)gl.render(S,cam)},next,play(){hold=false},state:()=>({count,phase,F})};
+</script>
+<script>setTimeout(function(){if(window.card)return;document.getElementById("line").textContent="Happy Christmas and New Year.";document.getElementById("sub").textContent="Kemal";document.getElementById("bar").style.display="none"},15000)</script>
+</body>
+</html>
